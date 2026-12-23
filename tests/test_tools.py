@@ -36,6 +36,14 @@ ARTIST = {
 }
 
 
+TROUBLE = {
+    "timeout": requests.ReadTimeout(),
+    "dropped": requests.ConnectionError(),
+    "half an answer": requests.exceptions.ChunkedEncodingError(),
+    "not json": requests.JSONDecodeError("bad", "", 0),
+}
+
+
 class FakeWeb:
     """stands in for the internet and the clock, and writes down each request."""
 
@@ -48,8 +56,8 @@ class FakeWeb:
     def get(self, url, params, headers, timeout):
         self.calls.append({"at": self.now, "url": url, "params": params, "headers": headers})
         status = self.statuses.pop(0) if self.statuses else 200
-        if status == "timeout":
-            raise requests.ReadTimeout()
+        if status in TROUBLE:
+            raise TROUBLE[status]
         response = requests.Response()
         response.status_code = status
         response.headers.update(self.headers)
@@ -93,7 +101,7 @@ def test_requests_are_over_a_second_apart_even_across_cases(web, tmp_path):
     assert all(b - a > 1 for a, b in zip(times, times[1:]))
 
 
-@pytest.mark.parametrize("trouble", [503, "timeout"])
+@pytest.mark.parametrize("trouble", [503, 504, 502, 500, 429, *TROUBLE])
 def test_tries_again_after_trouble(web, case, trouble):
     web.statuses = [trouble, 200]
     assert case.search_artists("test person")["total_found"] == 40
@@ -107,6 +115,13 @@ def test_waits_a_bit_longer_each_time_then_gives_up(web, case):
     times = [call["at"] for call in web.calls]
     gaps = [round(b - a, 1) for a, b in zip(times, times[1:])]
     assert gaps == [1.1, 2, 3, 4] + [5] * (MAX_TRIES - 5)
+
+
+def test_a_wrong_question_is_not_asked_again(web, case):
+    web.statuses = [404]
+    with pytest.raises(MusicBrainzDown):
+        case.search_artists("test person")
+    assert len(web.calls) == 1
 
 
 def test_waits_as_long_as_they_ask(web, case):

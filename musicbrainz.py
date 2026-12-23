@@ -16,7 +16,7 @@ MAX_RESULTS = 10
 
 
 class MusicBrainzDown(Exception):
-    """the site is not answering. claude can't fix that, so the run stops."""
+    """the site gave no usable answer. claude can't fix that, so the case stops."""
 
 
 class MusicBrainz:
@@ -58,16 +58,20 @@ class MusicBrainz:
                     headers=self.headers,
                     timeout=15,
                 )
-            except (requests.Timeout, requests.ConnectionError) as error:
-                problem = f"no reply ({type(error).__name__})"
-            else:
-                if response.status_code != 503:
-                    response.raise_for_status()
+                status = response.status_code
+                if status == 200:
                     return response.json()
-                # the zone says who is over the limit: "global" and "search" mean
-                # their servers are, anything else means us
-                zone = response.headers.get("X-RateLimit-Zone", "unknown")
-                problem = f"busy (503, zone: {zone})"
+            except requests.RequestException as error:
+                # timed out, dropped the connection, or sent half an answer
+                problem = f"no good reply ({type(error).__name__})"
+            else:
+                if status != 429 and status < 500:
+                    # our question was wrong (like a 404), so asking again won't help
+                    raise MusicBrainzDown(f"musicbrainz: refused the request ({status})")
+                # 429 and 5xx are trouble that can pass. the zone says who is over the
+                # limit: "global" and "search" mean their servers, anything else means us
+                zone = response.headers.get("X-RateLimit-Zone", "none")
+                problem = f"busy ({status}, zone: {zone})"
                 retry_after = response.headers.get("Retry-After", "")
                 asked_wait = int(retry_after) if retry_after.isdigit() else 0
             print(f"musicbrainz: {problem}, try {attempt} of {MAX_TRIES}", file=sys.stderr)
