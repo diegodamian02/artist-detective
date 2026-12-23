@@ -12,6 +12,7 @@ many acts share a name. claude gets one act on one chicago bill, looks up clues 
 - `musicbrainz.py`: search and lookup, at most one request a second. keeps every answer in `cache/`
 - `shows.py`: reads the show data
 - `agent.py`: the prompt, the four tools and the loop
+- `score.py`: runs the agent on hand-labeled acts, counts right, wrong and not sure, and adds up the cost
 
 ## run it
 
