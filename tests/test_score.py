@@ -34,7 +34,9 @@ def test_grade(label, answer, expected):
 
 
 def test_cost_matches_the_price_list():
-    assert cost("claude-haiku-5-5", 1_000_000, 1_000_000) == pytest.approx(0.60)
+    assert cost("claude-haiku-5-5", 100_000, 10_000) == pytest.approx(0.015)
+    assert cost("claude-haiku-5-5", 100_001, 10_000) == pytest.approx(0.0750005)
+    assert cost("claude-opus-5-6", 1_000_000, 1_000_000) == pytest.approx(24)
     assert MODEL in PRICES
 
 
@@ -43,7 +45,7 @@ def test_a_solved_act_is_graded_and_priced():
     result = run_one(LABEL, BOOK, FakeMusicBrainz(), client=client)
     assert result["grade"] == "right"
     assert result["evidence"]
-    assert result["cost"] == cost(MODEL, 200, 20)
+    assert result["cost"] == pytest.approx(cost(MODEL, 200, 20))
 
 
 def test_a_crash_is_an_error_and_its_cost_still_counts():

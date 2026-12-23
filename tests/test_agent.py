@@ -8,7 +8,7 @@ import pytest
 from agent import MAX_STEPS, Detective
 from case import Case
 
-USAGE = NS(input_tokens=100, output_tokens=10)
+USAGE = NS(input_tokens=100, output_tokens=10, server_tool_use=None)
 SHOW = {"act": "Test Person", "venue": "Test Room"}
 
 

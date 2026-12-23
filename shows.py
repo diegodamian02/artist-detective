@@ -47,6 +47,11 @@ class ShowBook:
                 self.names[other] for other in show["artistIds"] if other != act_id
             ],
             "venue_write_up": show.get("about"),
+            # titles of the songs and videos on the venue's page. they can belong to
+            # anyone on the bill. spotify's own titles stay out, like all its data
+            "songs_on_venue_page": [
+                title for title in show.get("playerTitles", []) if "spotify" not in title.lower()
+            ],
         }
 
     def upcoming_unmatched(self, first_day):

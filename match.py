@@ -2,15 +2,16 @@
 
 python match.py        the next 10 acts
 python match.py 50     the next 50
+add --web to let the agent search the web
 
 acts already done are skipped, and acts that hit an error get another try.
 nothing goes to the site. you check every pick with review.py first.
 """
 
+import argparse
 import hashlib
 import json
 import os
-import sys
 from datetime import date
 from pathlib import Path
 
@@ -53,8 +54,8 @@ def to_do(cases, results, test_hashes):
     return new + failed
 
 
-def work(show_id, act_id, book, musicbrainz, client=None):
-    result = investigate(show_id, act_id, book, musicbrainz, client)
+def work(show_id, act_id, book, musicbrainz, client=None, web=False):
+    result = investigate(show_id, act_id, book, musicbrainz, client, web)
     show = book.get_show(show_id, act_id)
     result.update({"act": show["act"], "date": show["date"], "venue": show["venue"]})
     if "error" not in result and result["artist_id"] != NOT_SURE:
@@ -73,7 +74,10 @@ def work(show_id, act_id, book, musicbrainz, client=None):
 
 
 if __name__ == "__main__":
-    how_many = int(sys.argv[1]) if len(sys.argv) > 1 else 10
+    parser = argparse.ArgumentParser()
+    parser.add_argument("how_many", type=int, nargs="?", default=10)
+    parser.add_argument("--web", action="store_true", help="let the agent search the web")
+    args = parser.parse_args()
     test_hashes = set(json.loads(TEST_ACTS_FILE.read_text(encoding="utf-8")))
     book = ShowBook(os.environ["WOO_DATA_DIR"])
     musicbrainz = MusicBrainz()
@@ -83,8 +87,8 @@ if __name__ == "__main__":
 
     spent = 0
     errors_in_a_row = 0
-    for show_id, act_id in waiting[:how_many]:
-        result = work(show_id, act_id, book, musicbrainz)
+    for show_id, act_id in waiting[: args.how_many]:
+        result = work(show_id, act_id, book, musicbrainz, web=args.web)
         results[act_id] = result
         save_results(results)
         spent += result["cost"]

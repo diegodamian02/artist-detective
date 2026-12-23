@@ -16,6 +16,7 @@ WEEK = {
             "artistIds": ["test-person", "other-act"],
             "genres": ["jazz"],
             "about": "An organ player from Chicago.",
+            "playerTitles": ["Test Person - Organ Song", "Spotify Embed: SECRET"],
             "spotifyLinks": {"test-person": "SECRET"},
         },
         {
@@ -57,14 +58,17 @@ def test_gives_the_clues(book):
     assert show["venue"] == "Test Room"
     assert show["others_on_the_bill"] == ["Other Act"]
     assert show["venue_write_up"] == "An organ player from Chicago."
+    assert show["songs_on_venue_page"] == ["Test Person - Organ Song"]
 
 
 def test_the_sites_own_guesses_never_get_through(book):
     assert "SECRET" not in json.dumps(book.get_show("show-1", "test-person"))
 
 
-def test_missing_write_up_is_none(book):
-    assert book.get_show("show-2", "other-act")["venue_write_up"] is None
+def test_missing_clues_are_empty(book):
+    show = book.get_show("show-2", "other-act")
+    assert show["venue_write_up"] is None
+    assert show["songs_on_venue_page"] == []
 
 
 def test_act_must_be_on_the_bill(book):

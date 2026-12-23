@@ -1,8 +1,11 @@
 """shows you each pick and asks yes or no. only a yes marks it approved.
 
+acts with no pick but a page found on the web are listed at the end.
+
 python review.py
 """
 
+from case import NO_LINK, NOT_SURE
 from match import load_results, save_results
 
 
@@ -12,8 +15,18 @@ def describe(result):
         f"\n{result['act']}, {result['date']} at {result['venue']}\n"
         f"pick: {result['artist_name']}{note}\n"
         f"https://musicbrainz.org/artist/{result['artist_id']}\n"
+        f"web page: {result['link']}\n"
         f"why: {result['evidence']}\n"
     )
+
+
+def pages_without_a_pick(results):
+    """probably not on musicbrainz, but the agent found a page for the act."""
+    return [
+        f"{result['act']}: {result['link']}"
+        for result in results.values()
+        if result["status"] == NOT_SURE and result["link"] != NO_LINK
+    ]
 
 
 def review(results, ask=input, save=save_results):
@@ -34,6 +47,9 @@ def review(results, ask=input, save=save_results):
 if __name__ == "__main__":
     results = load_results()
     review(results)
+    pages = pages_without_a_pick(results)
+    if pages:
+        print("\nno musicbrainz pick, but these pages turned up:", *pages, sep="\n")
     statuses = [result["status"] for result in results.values()]
     for status in ("approved", "rejected", "to review", "not sure", "error"):
         print(f"{status:9}  {statuses.count(status)}")
