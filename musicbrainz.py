@@ -7,7 +7,7 @@ import requests
 
 BASE_URL = "https://musicbrainz.org/ws/2"
 SECONDS_BETWEEN_REQUESTS = 1.1  # their limit is 1 a second, so leave a little room
-MAX_TRIES = 3
+MAX_TRIES = 5
 MAX_RESULTS = 10
 
 
@@ -27,7 +27,9 @@ class MusicBrainz:
         self.last_request = time.monotonic()
 
     def _get(self, path, params):
-        for _ in range(MAX_TRIES):
+        for attempt in range(MAX_TRIES):
+            if attempt:
+                time.sleep(2**attempt)  # they're busy: wait 2, 4, 8, then 16 seconds
             self._wait_for_turn()
             response = requests.get(
                 f"{BASE_URL}/{path}",
@@ -35,7 +37,7 @@ class MusicBrainz:
                 headers=self.headers,
                 timeout=15,
             )
-            if response.status_code != 503:  # 503 is how they say "slow down"
+            if response.status_code != 503:  # 503 means busy, or slow down
                 break
         response.raise_for_status()
         return response.json()
@@ -54,7 +56,7 @@ class MusicBrainz:
     def get_artist(self, artist_id):
         data = self._get(
             f"artist/{artist_id}",
-            {"inc": "aliases+genres+release-groups+artist-rels+url-rels"},
+            {"inc": "aliases genres release-groups artist-rels url-rels"},
         )
         relations = data.get("relations", [])
         return {

@@ -94,11 +94,12 @@ def test_retries_when_told_to_slow_down(web, case):
     assert web.calls[1]["at"] - web.calls[0]["at"] > 1
 
 
-def test_gives_up_after_three_tries(web, case):
-    web.statuses = [503, 503, 503]
+def test_waits_longer_each_time_then_gives_up(web, case):
+    web.statuses = [503] * 5
     with pytest.raises(requests.HTTPError):
         case.search_artists("test person")
-    assert len(web.calls) == 3
+    times = [call["at"] for call in web.calls]
+    assert [b - a for a, b in zip(times, times[1:])] == [2, 4, 8, 16]
 
 
 def test_search_keeps_the_clues_and_survives_missing_ones(case):
