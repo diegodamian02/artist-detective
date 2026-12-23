@@ -5,7 +5,7 @@ import requests
 
 import musicbrainz
 from case import Case, ToolError
-from musicbrainz import MusicBrainz
+from musicbrainz import MusicBrainz, MusicBrainzDown
 
 SHOW = {"act": "Test Person", "venue": "Test Room"}
 SEARCH = {
@@ -46,8 +46,11 @@ class FakeWeb:
 
     def get(self, url, params, headers, timeout):
         self.calls.append({"at": self.now, "url": url, "params": params, "headers": headers})
+        status = self.statuses.pop(0) if self.statuses else 200
+        if status == "timeout":
+            raise requests.ReadTimeout()
         response = requests.Response()
-        response.status_code = self.statuses.pop(0) if self.statuses else 200
+        response.status_code = status
         body = SEARCH if url.endswith("/artist") else ARTIST
         response.json = lambda: body
         return response
@@ -88,15 +91,16 @@ def test_requests_are_over_a_second_apart_even_across_cases(web):
     assert all(b - a > 1 for a, b in zip(times, times[1:]))
 
 
-def test_retries_when_told_to_slow_down(web, case):
-    web.statuses = [503, 200]
+@pytest.mark.parametrize("trouble", [503, "timeout"])
+def test_tries_again_after_trouble(web, case, trouble):
+    web.statuses = [trouble, 200]
     assert case.search_artists("test person")["total_found"] == 40
     assert web.calls[1]["at"] - web.calls[0]["at"] > 1
 
 
 def test_waits_longer_each_time_then_gives_up(web, case):
     web.statuses = [503] * 5
-    with pytest.raises(requests.HTTPError):
+    with pytest.raises(MusicBrainzDown):
         case.search_artists("test person")
     times = [call["at"] for call in web.calls]
     assert [b - a for a, b in zip(times, times[1:])] == [2, 4, 8, 16]

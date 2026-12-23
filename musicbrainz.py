@@ -11,6 +11,10 @@ MAX_TRIES = 5
 MAX_RESULTS = 10
 
 
+class MusicBrainzDown(Exception):
+    """the site is not answering. claude can't fix that, so the run stops."""
+
+
 class MusicBrainz:
     def __init__(self, contact=None):
         contact = contact or os.environ.get("MUSICBRAINZ_CONTACT")
@@ -31,16 +35,22 @@ class MusicBrainz:
             if attempt:
                 time.sleep(2**attempt)  # they're busy: wait 2, 4, 8, then 16 seconds
             self._wait_for_turn()
-            response = requests.get(
-                f"{BASE_URL}/{path}",
-                params={**params, "fmt": "json"},
-                headers=self.headers,
-                timeout=15,
-            )
-            if response.status_code != 503:  # 503 means busy, or slow down
-                break
-        response.raise_for_status()
-        return response.json()
+            try:
+                response = requests.get(
+                    f"{BASE_URL}/{path}",
+                    params={**params, "fmt": "json"},
+                    headers=self.headers,
+                    timeout=30,
+                )
+            except (requests.Timeout, requests.ConnectionError) as error:
+                problem = f"no reply ({type(error).__name__})"
+                continue
+            if response.status_code == 503:  # 503 means busy, or slow down
+                problem = "busy (503)"
+                continue
+            response.raise_for_status()
+            return response.json()
+        raise MusicBrainzDown(f"musicbrainz: {problem}, after {MAX_TRIES} tries")
 
     def search_artists(self, name):
         # dismax=true makes musicbrainz treat the name as plain text, so AC/DC or

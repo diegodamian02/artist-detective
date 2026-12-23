@@ -8,7 +8,7 @@ import anthropic
 from dotenv import load_dotenv
 
 from case import NOT_SURE, Case, ToolError
-from musicbrainz import MusicBrainz
+from musicbrainz import MusicBrainz, MusicBrainzDown
 from shows import ShowBook
 
 load_dotenv()  # reads .env before anything below needs it
@@ -133,5 +133,11 @@ if __name__ == "__main__":
     # python agent.py <show id> <act id>
     show = ShowBook(os.environ["WOO_DATA_DIR"]).get_show(sys.argv[1], sys.argv[2])
     detective = Detective(Case(show, MusicBrainz()))
-    print(json.dumps(detective.solve(), indent=2, ensure_ascii=False))
+    try:
+        result = json.dumps(detective.solve(), indent=2, ensure_ascii=False)
+    except MusicBrainzDown as error:
+        result = f"no answer. {error}"
+    for step in detective.tool_log:
+        print("-", step["tool"], step["input"], "(rejected)" if step["failed"] else "")
+    print(result)
     print(f"tokens: {detective.input_tokens} in, {detective.output_tokens} out")
