@@ -12,7 +12,11 @@ many acts share a name. claude gets one act on one chicago bill, looks up clues 
 - `musicbrainz.py`: search and lookup, at most one request a second. keeps every answer in `cache/`
 - `shows.py`: reads the show data
 - `agent.py`: the prompt, the four tools and the loop
+- `investigate.py`: runs one act and records the answer, steps, tokens and cost
 - `score.py`: runs the agent on hand-labeled acts, counts right, wrong and not sure, and adds up the cost
+- `match.py`: runs the agent on the site's upcoming unmatched acts. picks up where it left off
+- `review.py`: shows each pick and asks a person yes or no
+- `test_act_hashes.json`: the labeled test acts as hashes, so `match.py` can skip them
 
 ## run it
 

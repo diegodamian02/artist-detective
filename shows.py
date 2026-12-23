@@ -11,10 +11,19 @@ class ShowBook:
         self.venues = {venue["id"]: venue for venue in venues}
         self.shows = {}
         self.names = {}
+        matched, unmatched = set(), set()
         for path in sorted((data_dir / "weeks").glob("*.json")):
             week = json.loads(path.read_text(encoding="utf-8"))
             self.shows.update({show["id"]: show for show in week["shows"]})
-            self.names.update({act["id"]: act["name"] for act in week["artists"]})
+            for act in week["artists"]:
+                self.names[act["id"]] = act["name"]
+                reason = act.get("skipped", {}).get("reason")
+                if reason is None:
+                    matched.add(act["id"])
+                elif reason != "event-name":  # "polka night" is not an act
+                    unmatched.add(act["id"])
+        # matched in any week means matched, that's the site's own rule
+        self.unmatched = unmatched - matched
 
     def get_show(self, show_id, act_id):
         """the clues for one act on one bill.
@@ -39,3 +48,19 @@ class ShowBook:
             ],
             "venue_write_up": show.get("about"),
         }
+
+    def upcoming_unmatched(self, first_day):
+        """(show id, act id) for each act the site couldn't match, soonest first.
+
+        an act with several shows is worked once, on a show with a write-up if it has one.
+        """
+        best = {}
+        for show in self.shows.values():
+            if show["date"] < first_day or show.get("status") == "cancelled":
+                continue
+            rank = (not show.get("about"), show["date"], show["id"])
+            for act_id in show["artistIds"]:
+                if act_id in self.unmatched and (act_id not in best or rank < best[act_id]):
+                    best[act_id] = rank
+        by_date = sorted(best.items(), key=lambda item: (item[1][1], item[0]))
+        return [(rank[2], act_id) for act_id, rank in by_date]

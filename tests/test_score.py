@@ -6,8 +6,9 @@ import pytest
 from test_agent import ANSWER, SEARCH, FakeMusicBrainz, tools
 
 from agent import MODEL
+from investigate import PRICES, cost
 from musicbrainz import MusicBrainzDown
-from score import PRICES, cost, grade, run_one, summarize
+from score import grade, run_one, summarize
 
 LABEL = {"act_id": "test-person", "show_id": "show-1", "answer": "id-1"}
 BOOK = NS(get_show=lambda show_id, act_id: {"act": "Test Person"})

@@ -9,21 +9,11 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-import anthropic
-
-from agent import MODEL, SYSTEM, Detective
-from case import NOT_SURE, Case
-from musicbrainz import MusicBrainz, MusicBrainzDown
+from agent import MODEL, SYSTEM
+from case import NOT_SURE
+from investigate import investigate
+from musicbrainz import MusicBrainz
 from shows import ShowBook
-
-# dollars per million tokens (in, out), from claude's pricing page on dec 23 2026.
-# haiku costs more for prompts over 100,000 tokens, which is far bigger than ours.
-PRICES = {
-    "claude-haiku-5-5": (0.10, 0.50),
-    "claude-sonnet-5-6": (2.00, 10.00),
-    "claude-opus-5-6": (4.00, 20.00),
-}
-
 
 def grade(label, answer):
     """label is what diego said, answer is what the agent said."""
@@ -34,30 +24,13 @@ def grade(label, answer):
     return "wrong"  # it named an artist and that artist is not the label
 
 
-def cost(model, input_tokens, output_tokens):
-    price_in, price_out = PRICES[model]
-    return (input_tokens * price_in + output_tokens * price_out) / 1_000_000
-
-
 def run_one(label, book, musicbrainz, client=None):
-    show = book.get_show(label["show_id"], label["act_id"])
-    detective = Detective(Case(show, musicbrainz), client=client)
-    try:
-        answer = detective.solve()
-        outcome = {"grade": grade(label["answer"], answer["artist_id"]), **answer}
-    except (MusicBrainzDown, RuntimeError, anthropic.APIError) as error:
-        # a crash is not a "not sure". it gets its own count, so it can't hide.
-        outcome = {"grade": "error", "error": str(error)}
-    return {
-        "act_id": label["act_id"],
-        "show_id": label["show_id"],
-        "label": label["answer"],
-        **outcome,
-        "steps": detective.tool_log,
-        "input_tokens": detective.input_tokens,
-        "output_tokens": detective.output_tokens,
-        "cost": cost(MODEL, detective.input_tokens, detective.output_tokens),
-    }
+    result = investigate(label["show_id"], label["act_id"], book, musicbrainz, client)
+    # errors get their own count, so they can't hide as a "not sure"
+    result["grade"] = (
+        "error" if "error" in result else grade(label["answer"], result["artist_id"])
+    )
+    return {**result, "label": label["answer"]}
 
 
 def summarize(results):
