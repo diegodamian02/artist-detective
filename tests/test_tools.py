@@ -5,7 +5,7 @@ import requests
 
 import musicbrainz
 from case import Case, ToolError
-from musicbrainz import MusicBrainz, MusicBrainzDown
+from musicbrainz import MAX_TRIES, MusicBrainz, MusicBrainzDown
 
 SHOW = {"act": "Test Person", "venue": "Test Room"}
 SEARCH = {
@@ -43,6 +43,7 @@ class FakeWeb:
         self.now = 100.0
         self.calls = []
         self.statuses = []
+        self.headers = {}
 
     def get(self, url, params, headers, timeout):
         self.calls.append({"at": self.now, "url": url, "params": params, "headers": headers})
@@ -51,6 +52,7 @@ class FakeWeb:
             raise requests.ReadTimeout()
         response = requests.Response()
         response.status_code = status
+        response.headers.update(self.headers)
         body = SEARCH if url.endswith("/artist") else ARTIST
         response.json = lambda: body
         return response
@@ -69,8 +71,8 @@ def web(monkeypatch):
 
 
 @pytest.fixture
-def case(web):
-    return Case(SHOW, MusicBrainz(contact="test"))
+def case(web, tmp_path):
+    return Case(SHOW, MusicBrainz(contact="test", cache_file=tmp_path / "cache.json"))
 
 
 def test_get_show_returns_the_show_of_this_case(case):
@@ -83,10 +85,10 @@ def test_needs_a_contact(monkeypatch):
         MusicBrainz()
 
 
-def test_requests_are_over_a_second_apart_even_across_cases(web):
-    shared = MusicBrainz(contact="test")
-    for _ in range(3):
-        Case(SHOW, shared).search_artists("test person")
+def test_requests_are_over_a_second_apart_even_across_cases(web, tmp_path):
+    shared = MusicBrainz(contact="test", cache_file=tmp_path / "cache.json")
+    for name in ["one", "two", "three"]:
+        Case(SHOW, shared).search_artists(name)
     times = [call["at"] for call in web.calls]
     assert all(b - a > 1 for a, b in zip(times, times[1:]))
 
@@ -98,12 +100,28 @@ def test_tries_again_after_trouble(web, case, trouble):
     assert web.calls[1]["at"] - web.calls[0]["at"] > 1
 
 
-def test_waits_longer_each_time_then_gives_up(web, case):
-    web.statuses = [503] * 5
+def test_waits_a_bit_longer_each_time_then_gives_up(web, case):
+    web.statuses = [503] * MAX_TRIES
     with pytest.raises(MusicBrainzDown):
         case.search_artists("test person")
     times = [call["at"] for call in web.calls]
-    assert [b - a for a, b in zip(times, times[1:])] == [2, 4, 8, 16]
+    gaps = [round(b - a, 1) for a, b in zip(times, times[1:])]
+    assert gaps == [1.1, 2, 3, 4] + [5] * (MAX_TRIES - 5)
+
+
+def test_waits_as_long_as_they_ask(web, case):
+    web.statuses = [503, 200]
+    web.headers = {"Retry-After": "20"}
+    case.search_artists("test person")
+    assert web.calls[1]["at"] - web.calls[0]["at"] == 20
+
+
+def test_never_asks_the_same_thing_twice(web, tmp_path):
+    cache_file = tmp_path / "cache.json"
+    first = MusicBrainz(contact="test", cache_file=cache_file).search_artists("test person")
+    again = MusicBrainz(contact="test", cache_file=cache_file).search_artists("test person")
+    assert first == again
+    assert len(web.calls) == 1
 
 
 def test_search_keeps_the_clues_and_survives_missing_ones(case):
@@ -135,8 +153,8 @@ def test_rejects_an_id_that_was_never_searched(web, case):
     assert web.calls == []
 
 
-def test_ids_do_not_carry_over_to_the_next_case(web):
-    shared = MusicBrainz(contact="test")
+def test_ids_do_not_carry_over_to_the_next_case(web, tmp_path):
+    shared = MusicBrainz(contact="test", cache_file=tmp_path / "cache.json")
     Case(SHOW, shared).search_artists("test person")
     with pytest.raises(ToolError):
         Case(SHOW, shared).submit_answer("id-1", "saw it in another case")

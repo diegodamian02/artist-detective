@@ -1,13 +1,17 @@
 """talks to musicbrainz, a free public database of artists. no claude in here."""
 
+import json
 import os
+import sys
 import time
+from pathlib import Path
 
 import requests
 
 BASE_URL = "https://musicbrainz.org/ws/2"
 SECONDS_BETWEEN_REQUESTS = 1.1  # their limit is 1 a second, so leave a little room
-MAX_TRIES = 5
+MAX_TRIES = 12  # when they're busy some requests still get through, so keep asking
+LONGEST_WAIT = 5  # seconds between tries, unless they ask for more
 MAX_RESULTS = 10
 
 
@@ -16,12 +20,17 @@ class MusicBrainzDown(Exception):
 
 
 class MusicBrainz:
-    def __init__(self, contact=None):
+    def __init__(self, contact=None, cache_file="cache/musicbrainz.json"):
         contact = contact or os.environ.get("MUSICBRAINZ_CONTACT")
         if not contact:
             raise RuntimeError("set MUSICBRAINZ_CONTACT in .env (an email or a url)")
         self.headers = {"User-Agent": f"artist-detective/0.1 ( {contact} )"}
         self.last_request = None
+        # answers we already have, so a second run never asks the same thing again
+        self.cache_file = Path(cache_file)
+        self.cache = {}
+        if self.cache_file.exists():
+            self.cache = json.loads(self.cache_file.read_text(encoding="utf-8"))
 
     def _wait_for_turn(self):
         if self.last_request is not None:
@@ -31,25 +40,39 @@ class MusicBrainz:
         self.last_request = time.monotonic()
 
     def _get(self, path, params):
-        for attempt in range(MAX_TRIES):
-            if attempt:
-                time.sleep(2**attempt)  # they're busy: wait 2, 4, 8, then 16 seconds
+        key = json.dumps([path, params], sort_keys=True)
+        if key not in self.cache:
+            self.cache[key] = self._download(path, params)
+            self.cache_file.parent.mkdir(parents=True, exist_ok=True)
+            self.cache_file.write_text(json.dumps(self.cache), encoding="utf-8")
+        return self.cache[key]
+
+    def _download(self, path, params):
+        for attempt in range(1, MAX_TRIES + 1):
             self._wait_for_turn()
+            asked_wait = 0
             try:
                 response = requests.get(
                     f"{BASE_URL}/{path}",
                     params={**params, "fmt": "json"},
                     headers=self.headers,
-                    timeout=30,
+                    timeout=15,
                 )
             except (requests.Timeout, requests.ConnectionError) as error:
                 problem = f"no reply ({type(error).__name__})"
-                continue
-            if response.status_code == 503:  # 503 means busy, or slow down
-                problem = "busy (503)"
-                continue
-            response.raise_for_status()
-            return response.json()
+            else:
+                if response.status_code != 503:
+                    response.raise_for_status()
+                    return response.json()
+                # the zone says who is over the limit: "global" and "search" mean
+                # their servers are, anything else means us
+                zone = response.headers.get("X-RateLimit-Zone", "unknown")
+                problem = f"busy (503, zone: {zone})"
+                retry_after = response.headers.get("Retry-After", "")
+                asked_wait = int(retry_after) if retry_after.isdigit() else 0
+            print(f"musicbrainz: {problem}, try {attempt} of {MAX_TRIES}", file=sys.stderr)
+            if attempt < MAX_TRIES:
+                time.sleep(max(asked_wait, min(attempt, LONGEST_WAIT)))
         raise MusicBrainzDown(f"musicbrainz: {problem}, after {MAX_TRIES} tries")
 
     def search_artists(self, name):

@@ -9,7 +9,7 @@ many acts share a name. claude gets one act on one chicago bill, looks up clues 
 ## files
 
 - `case.py`: one act on one bill. keeps the ids seen in searches and checks every id against them
-- `musicbrainz.py`: search and lookup, at most one request a second
+- `musicbrainz.py`: search and lookup, at most one request a second. keeps every answer in `cache/`
 - `shows.py`: reads the show data
 - `agent.py`: the prompt, the four tools and the loop
 
