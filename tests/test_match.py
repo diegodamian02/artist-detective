@@ -10,7 +10,7 @@ from test_shows import book  # noqa: F401  (a fixture)
 import match
 from match import to_do, work
 from musicbrainz import MusicBrainzDown
-from review import pages_without_a_pick, review
+from review import review
 
 BOOK = NS(
     get_show=lambda show_id, act_id: {"act": "Test Person", "date": "2027-01-01", "venue": "Room"}
@@ -84,11 +84,26 @@ def test_review_saves_each_yes_or_no():
     ]  # fmt: skip
 
 
-def test_pages_found_without_a_pick_are_listed():
-    results = {
-        "a": {"act": "A", "status": "not sure", "link": "https://a.example"},
-        "b": {"act": "B", "status": "not sure", "link": "none"},
-        "c": {"act": "C", "status": "to review", "link": "https://c.example"},
-        "d": {"act": "D", "status": "error"},
-    }
-    assert pages_without_a_pick(results) == ["A: https://a.example"]
+def page(link="https://a.example", status="not sure"):
+    return {
+        "act": "A", "date": "2027-01-01", "venue": "Room", "evidence": "x",
+        "link": link, "status": status,
+    }  # fmt: skip
+
+
+def test_review_asks_about_pages_and_leaves_the_status_alone():
+    results = {name: page() for name in ("yes", "no", "later")}
+    results["nothing found"] = page(link="none")
+    results["crashed"] = {"act": "D", "status": "error"}
+    replies = iter(["y", "n", "s"])  # one more question would fail the test
+    review(results, ask=lambda question: next(replies), save=lambda r: None)
+    assert [r.get("page_status") for r in results.values()] == [
+        "approved", "rejected", None, None, None,
+    ]  # fmt: skip
+    assert results["yes"]["status"] == "not sure"
+    assert results["yes"]["link"] == "https://a.example"
+
+
+def test_an_answered_page_is_not_asked_again():
+    results = {"a": {**page(), "page_status": "rejected"}, "b": page(status="approved")}
+    review(results, ask=lambda question: pytest.fail("asked again"), save=lambda r: None)

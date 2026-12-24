@@ -95,7 +95,7 @@ the show data is private and isn't in this repo, so only the tests run without i
 - `investigate.py`: runs one act and records the answer, steps, tokens and cost
 - `score.py`: runs the agent on hand-labeled acts and grades it
 - `match.py`: runs the agent on upcoming acts with no match, and picks up where it left off
-- `review.py`: shows each pick and asks a person yes or no
+- `review.py`: shows each pick and asks a person yes or no, then does the same for pages found for acts with no pick
 - `test_act_hashes.json`: the labeled acts as hashes, so `match.py` skips them
 
 built with help from claude code.
