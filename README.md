@@ -38,30 +38,29 @@ musicbrainz had an organist with a 2015 album but no city. a web page about a ch
 
 ## results
 
-i labeled 10 acts by hand before seeing any of the agent's answers. i used 6 to check it while building and kept 4 hidden for one final run. the scoring is plain code. most of the right answers are "not sure", so the table includes an agent that never picks anyone.
+i labeled 10 acts by hand before seeing any of the agent's answers. i used 6 to check it while building and kept 4 hidden for one final run. the scoring is plain code. some of the right answers are "not sure", so the table includes an agent that never picks anyone.
 
-| | right | wrong | not sure | total cost |
-|---|---|---|---|---|
-| **6 tuning acts, my first labels** | | | | |
-| always "not sure" | 5 of 6 | 0 | 1 | $0 |
-| no web search | 5 of 6 | 1 | 0 | $0.0073726 |
-| web search | 5 of 6 | 1 | 0 | $0.0942526 |
-| **same runs, one label corrected** | | | | |
-| always "not sure" | 4 of 6 | 0 | 2 | $0 |
-| no web search | 6 of 6 | 0 | 0 | $0.0073726 |
-| web search | 6 of 6 | 0 | 0 | $0.0942526 |
-| **4 hidden acts** | | | | |
-| always "not sure" | 3 of 4 | 0 | 1 | $0 |
-| web search, 1 act errored | 1 of 4 | 2 | 0 | $0.0432221 |
-| same, after running that act again | 2 of 4 | 2 | 0 | $0.0560345 |
+**against my first labels, the agent with web search got 7 of 10. all 3 misses turned out to be my labels, not the agent.** i had marked those acts "not sure", and the agent named the right artist. with the labels fixed it's 10 of 10. i made those fixes after seeing the agent's answers, so read the 10 of 10 as "i checked its picks and they hold up", not as a blind test score.
 
-here, "not sure" counts only the times there was a real artist and it didn't pick one. in the hidden run, one act got no answer because musicbrainz was too busy. i ran that act again with the same code, and it came out right.
+| | right with my first labels | right with 3 labels fixed | total cost |
+|---|---|---|---|
+| **6 tuning acts** | | | |
+| always "not sure" | 5 of 6 | 4 of 6 | $0 |
+| no web search | 5 of 6 | 6 of 6 | $0.0073726 |
+| web search | 5 of 6 | 6 of 6 | $0.0942526 |
+| **4 hidden acts** | | | |
+| always "not sure" | 3 of 4 | 1 of 4 | $0 |
+| web search | 2 of 4 | 4 of 4 | $0.0560345 |
 
-TODO: whether the two labels it missed hold.
+every answer that didn't match a label was a pick where i had said "not sure". in the hidden run, one act first got no answer because musicbrainz was too busy. i ran that act again with the same code, and it came out right. its cost is included.
 
-**what i changed after the hidden test:** on one act, the agent wrote that nothing tied the artist to the show and picked them anyway. now it has to name the tie, and the code refuses a pick without one. every score above is from before that change (commit `f4b6ce2`). i haven't scored the new version, because these 10 acts can't fairly test a fix they inspired.
+**the 3 labels i fixed:**
 
-**about the corrected label:** i had marked terry hunter "not sure", and both runs picked a chicago house dj. after seeing that, i identified the act myself by its streaming page, and musicbrainz lists that same page on the artist the agent picked. i fixed my label because it was wrong, but i did it after seeing the agent's answer, so both scores are here.
+- **terry hunter:** i identified the act by its streaming page, and musicbrainz lists that same page on the artist the agent picked.
+- **wayne williams:** a chicago house dj. the agent found other listings at the same venue with the same djs.
+- **the doomstompers:** a band from queens, new york. the agent had no proof they were the ones on this bill. [st. louis magazine](https://www.stlmag.com/culture/music/mu330-comes-home-for-the-ska-lidays/) does: it names the queens band as an opener for the same headliners the next night.
+
+**what i changed after the hidden test:** on the doomstompers, the agent wrote that nothing tied the band to the show and picked them anyway. it was right, but that was a guess, and a guess can put the wrong artist on my site. now it has to name the tie, and the code refuses a pick without one. every score above is from before that change (commit `f4b6ce2`). i haven't scored the new version, because these 10 acts can't fairly test a fix they inspired. it will probably say "not sure" more often, and that's the trade i want.
 
 **about web search:** it didn't change the score on these 6 acts and cost about 13 times more. i kept it on because its proof is stronger. for terry hunter it found listings with the same lineup at the same venue.
 
