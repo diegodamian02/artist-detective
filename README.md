@@ -51,11 +51,12 @@ i labeled 10 acts by hand before seeing any of the agent's answers. i used 6 to 
 | web search | 6 of 6 | 0 | 0 | $0.0942526 |
 | **4 hidden acts** | | | | |
 | always "not sure" | 3 of 4 | 0 | 1 | $0 |
-| web search | 1 of 4 | 2 | 0 | $0.0432221 |
+| web search, 1 act errored | 1 of 4 | 2 | 0 | $0.0432221 |
+| same, after running that act again | 2 of 4 | 2 | 0 | $0.0560345 |
 
-here, "not sure" counts only the times there was a real artist and it didn't pick one. the fourth hidden act got no answer, because musicbrainz was too busy.
+here, "not sure" counts only the times there was a real artist and it didn't pick one. in the hidden run, one act got no answer because musicbrainz was too busy. i ran that act again with the same code, and it came out right.
 
-TODO: that act run again, and whether the two labels it missed hold.
+TODO: whether the two labels it missed hold.
 
 **about the corrected label:** i had marked terry hunter "not sure", and both runs picked a chicago house dj. after seeing that, i identified the act myself by its streaming page, and musicbrainz lists that same page on the artist the agent picked. i fixed my label because it was wrong, but i did it after seeing the agent's answer, so both scores are here.
 
