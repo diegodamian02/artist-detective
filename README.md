@@ -37,20 +37,27 @@ musicbrainz had an organist with a 2015 album but no city. a web page about a ch
 
 ## results
 
-i labeled 10 acts by hand before seeing any of the agent's answers. i used 6 to improve it and kept 4 hidden for one final run. the scoring is plain code. most of the right answers are "not sure", so the table includes an agent that never picks anyone.
+i labeled 10 acts by hand before seeing any of the agent's answers. i used 6 to check it while building and kept 4 hidden for one final run. the scoring is plain code. most of the right answers are "not sure", so the table includes an agent that never picks anyone.
 
 | | right | wrong | not sure | total cost |
 |---|---|---|---|---|
-| 6 tuning acts: always "not sure" | 5 of 6 | 0 | 1 | $0 |
-| 6 tuning acts: first run, no web search | 5 of 6 | 1 | 0 | $0.0073726 |
-| 6 tuning acts: first run, web search | 5 of 6 | 1 | 0 | $0.0942526 |
-| 6 tuning acts: final version | TODO | TODO | TODO | TODO |
-| 4 hidden acts: always "not sure" | TODO | 0 | TODO | $0 |
-| 4 hidden acts: final version | TODO | TODO | TODO | TODO |
+| **6 tuning acts, my first labels** | | | | |
+| always "not sure" | 5 of 6 | 0 | 1 | $0 |
+| no web search | 5 of 6 | 1 | 0 | $0.0073726 |
+| web search | 5 of 6 | 1 | 0 | $0.0942526 |
+| **same runs, one label corrected** | | | | |
+| always "not sure" | 4 of 6 | 0 | 2 | $0 |
+| no web search | 6 of 6 | 0 | 0 | $0.0073726 |
+| web search | 6 of 6 | 0 | 0 | $0.0942526 |
+| **4 hidden acts** | | | | |
+| always "not sure" | TODO | 0 | TODO | $0 |
+| web search, one run | TODO | TODO | TODO | TODO |
 
 here, "not sure" counts only the times there was a real artist and it didn't pick one.
 
-**what it got wrong and what i changed:** TODO
+**about the corrected label:** i had marked terry hunter "not sure", and both runs picked a chicago house dj. after seeing that, i identified the act myself by its streaming page, and musicbrainz lists that same page on the artist the agent picked. i fixed my label because it was wrong, but i did it after seeing the agent's answer, so both scores are here.
+
+**about web search:** it didn't change the score on these 6 acts and cost about 13 times more. i kept it on because its proof is stronger. for terry hunter it found listings with the same lineup at the same venue.
 
 ## limits
 
