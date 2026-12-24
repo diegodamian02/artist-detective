@@ -59,6 +59,8 @@ here, "not sure" counts only the times there was a real artist and it didn't pic
 
 TODO: whether the two labels it missed hold.
 
+**what i changed after the hidden test:** on one act, the agent wrote that nothing tied the artist to the show and picked them anyway. now it has to name the tie, and the code refuses a pick without one. every score above is from before that change (commit `f4b6ce2`). i haven't scored the new version, because these 10 acts can't fairly test a fix they inspired.
+
 **about the corrected label:** i had marked terry hunter "not sure", and both runs picked a chicago house dj. after seeing that, i identified the act myself by its streaming page, and musicbrainz lists that same page on the artist the agent picked. i fixed my label because it was wrong, but i did it after seeing the agent's answer, so both scores are here.
 
 **about web search:** it didn't change the score on these 6 acts and cost about 13 times more. i kept it on because its proof is stronger. for terry hunter it found listings with the same lineup at the same venue.
