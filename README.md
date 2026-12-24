@@ -23,7 +23,7 @@ i wrote the tool loop directly on the anthropic sdk, with no agent framework. th
 - the code rejects a pick backed only by a name and a genre. the agent has to say what ties the artist to the show: a city, a venue, people or a release. (added after the hidden test)
 - the agent never sees my site's own guesses, because those can be the wrong person.
 - a crash is counted as an error, never as "not sure".
-- a person approves every pick before it's used.
+- every pick is reviewed before it's used. i approved the first batch myself. after that, claude reviews the picks and flags the unclear ones for me. those approvals are never counted as test results.
 
 ## one real case
 
@@ -64,6 +64,8 @@ TODO: whether the two labels it missed hold.
 **about the corrected label:** i had marked terry hunter "not sure", and both runs picked a chicago house dj. after seeing that, i identified the act myself by its streaming page, and musicbrainz lists that same page on the artist the agent picked. i fixed my label because it was wrong, but i did it after seeing the agent's answer, so both scores are here.
 
 **about web search:** it didn't change the score on these 6 acts and cost about 13 times more. i kept it on because its proof is stronger. for terry hunter it found listings with the same lineup at the same venue.
+
+**on real upcoming acts:** i ran the new version on 10 acts my site couldn't match, for $0.168647. it picked an artist for 2 and said "not sure" for 8, and 6 of those 8 came with a web page it thought was the act's own. i approved both picks and all 6 pages. that isn't a score like the ones above, because i decided after reading the agent's proof, and nobody checked whether it missed an artist among the 8. in two cases it found one musicbrainz entry with the right name and still said "not sure", because nothing tied it to the show. that's what the change was for.
 
 ## limits
 

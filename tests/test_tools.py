@@ -190,3 +190,8 @@ def test_a_name_and_a_genre_are_not_enough_to_pick(case, tie):
     assert case.answer is None
     case.submit_answer("not sure", "nothing ties them to this show", tie)
     assert case.answer["artist_id"] == "not sure"
+
+
+def test_citation_tags_are_removed_from_the_evidence(case):
+    case.submit_answer("not sure", 'a page says <cite index="1-1">chicago dj</cite>', "none")
+    assert case.answer["evidence"] == "a page says chicago dj"

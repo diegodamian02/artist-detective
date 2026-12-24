@@ -1,5 +1,7 @@
 """one case = one act on one bill. remembers which ids and links the searches returned."""
 
+import re
+
 NOT_SURE = "not sure"
 NO_LINK = "none"
 
@@ -54,6 +56,8 @@ class Case:
                 f"{link!r} did not come from a web search in this case. "
                 f"copy a link exactly as a search returned it, or use {NO_LINK!r}"
             )
+        # after a web search, claude sometimes leaves citation tags in its text
+        evidence = re.sub(r"</?cite[^>]*>", "", evidence)
         self.answer = {"artist_id": artist_id, "evidence": evidence, "tie": tie, "link": link}
         return "answer saved"
 
