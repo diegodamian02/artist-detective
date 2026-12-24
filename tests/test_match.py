@@ -76,7 +76,7 @@ def test_review_saves_each_yes_or_no():
         "artist_note": None, "artist_id": "id-1", "evidence": "x", "tie": "city", "link": "none", "status": "to review",
     }  # fmt: skip
     results = {name: dict(pick) for name in ("one", "two", "three", "four")}
-    results["five"] = {"status": "not sure"}
+    results["five"] = {"status": "not sure", "link": "none"}
     replies = iter(["y", "what?", "n", "s", "q"])
     review(results, ask=lambda question: next(replies), save=lambda r: None)
     assert [r["status"] for r in results.values()] == [
