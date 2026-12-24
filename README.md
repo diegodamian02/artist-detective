@@ -30,8 +30,8 @@ chris foreman at the green mill:
 
 | | answer | cost |
 |---|---|---|
-| without web search | not sure | $0.0013 |
-| with web search | the organist | $0.0137 |
+| without web search | not sure | $0.001266 |
+| with web search | the organist | $0.0137377 |
 
 musicbrainz had an organist with a 2015 album but no city. a web page about a chicago organist who plays the green mill listed the same album, and that tied the two together.
 
@@ -39,11 +39,11 @@ musicbrainz had an organist with a 2015 album but no city. a web page about a ch
 
 i labeled 10 acts by hand before seeing any of the agent's answers. i used 6 to improve it and kept 4 hidden for one final run. the scoring is plain code. most of the right answers are "not sure", so the table includes an agent that never picks anyone.
 
-| | right | wrong | not sure | cost per act |
+| | right | wrong | not sure | total cost |
 |---|---|---|---|---|
 | 6 tuning acts: always "not sure" | 5 of 6 | 0 | 1 | $0 |
-| 6 tuning acts: first run, no web search | TODO | TODO | TODO | TODO |
-| 6 tuning acts: first run, web search | TODO | TODO | TODO | TODO |
+| 6 tuning acts: first run, no web search | 5 of 6 | 1 | 0 | $0.0073726 |
+| 6 tuning acts: first run, web search | 5 of 6 | 1 | 0 | $0.0942526 |
 | 6 tuning acts: final version | TODO | TODO | TODO | TODO |
 | 4 hidden acts: always "not sure" | TODO | 0 | TODO | $0 |
 | 4 hidden acts: final version | TODO | TODO | TODO | TODO |
