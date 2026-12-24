@@ -41,6 +41,8 @@ def summarize(results):
     return {
         "acts": len(results),
         **{name: grades.count(name) for name in ("right", "wrong", "not sure", "error")},
+        # the bar to beat: what you'd get right by never picking anyone
+        "right_if_always_not_sure": sum(result["label"] == NOT_SURE for result in results),
         "total_cost": total_cost,
         "cost_per_act": total_cost / len(results),
     }

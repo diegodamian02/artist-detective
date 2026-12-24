@@ -60,13 +60,17 @@ def test_a_crash_is_an_error_and_its_cost_still_counts():
 
 def test_summary_adds_up():
     grades = ["right", "right", "wrong", "not sure", "error"]
-    summary = summarize([{"grade": g, "cost": 0.5} for g in grades])
+    answers = ["not sure", "id-1", "not sure", "id-2", "id-3"]
+    summary = summarize(
+        [{"grade": g, "cost": 0.5, "label": a} for g, a in zip(grades, answers)]
+    )
     assert summary == {
         "acts": 5,
         "right": 2,
         "wrong": 1,
         "not sure": 1,
         "error": 1,
+        "right_if_always_not_sure": 2,
         "total_cost": 2.5,
         "cost_per_act": 0.5,
     }
