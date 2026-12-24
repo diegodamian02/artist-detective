@@ -20,6 +20,7 @@ i wrote the tool loop directly on the anthropic sdk, with no agent framework. th
 ## what keeps it honest
 
 - the code rejects any artist id that didn't come from a search in the same case. same for links.
+- the code rejects a pick backed only by a name and a genre. the agent has to say what ties the artist to the show: a city, a venue, people or a release. (added after the hidden test)
 - the agent never sees my site's own guesses, because those can be the wrong person.
 - a crash is counted as an error, never as "not sure".
 - a person approves every pick before it's used.

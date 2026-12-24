@@ -3,6 +3,15 @@
 NOT_SURE = "not sure"
 NO_LINK = "none"
 
+# what can tie an artist to a show, besides the name and the genre
+TIES = {
+    "city": "the artist is from Chicago, or from the hometown a source gives for this act",
+    "venue": "a page clearly about this artist, not just the name, mentions this show or venue",
+    "people": "the artist is linked to someone else on this bill, or to a bandmate a source names",
+    "release": "a song or album a source gives for this act is also on MusicBrainz for the artist",
+}
+NO_TIE = "none"
+
 
 class ToolError(Exception):
     """a mistake claude can fix. the loop sends the message back to it."""
@@ -30,9 +39,14 @@ class Case:
         self._check_id(artist_id)
         return self.musicbrainz.get_artist(artist_id)
 
-    def submit_answer(self, artist_id, evidence, link=NO_LINK):
+    def submit_answer(self, artist_id, evidence, tie, link=NO_LINK):
         if artist_id != NOT_SURE:
             self._check_id(artist_id)
+            if tie not in TIES:
+                raise ToolError(
+                    "a name and a genre are not enough to pick an artist. "
+                    f"find something that ties them to this show, or submit {NOT_SURE!r}"
+                )
         if not evidence.strip():
             raise ToolError("evidence is empty. say what the answer is based on")
         if link != NO_LINK and link not in self.seen_links:
@@ -40,7 +54,7 @@ class Case:
                 f"{link!r} did not come from a web search in this case. "
                 f"copy a link exactly as a search returned it, or use {NO_LINK!r}"
             )
-        self.answer = {"artist_id": artist_id, "evidence": evidence, "link": link}
+        self.answer = {"artist_id": artist_id, "evidence": evidence, "tie": tie, "link": link}
         return "answer saved"
 
     def _check_id(self, artist_id):
