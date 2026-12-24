@@ -16,6 +16,7 @@ def describe(result):
         f"pick: {result['artist_name']}{note}\n"
         f"https://musicbrainz.org/artist/{result['artist_id']}\n"
         f"web page: {result['link']}\n"
+        f"tied by: {result['tie']}\n"
         f"why: {result['evidence']}\n"
     )
 

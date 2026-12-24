@@ -155,13 +155,13 @@ def test_get_artist_details_leave_out_spotify(case):
 
 def test_accepts_an_id_from_a_search(case):
     case.search_artists("test person")
-    case.submit_answer("id-1", "plays organ in chicago")
+    case.submit_answer("id-1", "plays organ in chicago", "city")
     assert case.answer["artist_id"] == "id-1"
 
 
 def test_rejects_an_id_that_was_never_searched(web, case):
     with pytest.raises(ToolError):
-        case.submit_answer("id-1", "i just know it")
+        case.submit_answer("id-1", "i just know it", "city")
     with pytest.raises(ToolError):
         case.get_artist("id-1")
     assert case.answer is None
@@ -172,11 +172,21 @@ def test_ids_do_not_carry_over_to_the_next_case(web, tmp_path):
     shared = MusicBrainz(contact="test", cache_file=tmp_path / "cache.json")
     Case(SHOW, shared).search_artists("test person")
     with pytest.raises(ToolError):
-        Case(SHOW, shared).submit_answer("id-1", "saw it in another case")
+        Case(SHOW, shared).submit_answer("id-1", "saw it in another case", "city")
 
 
 def test_not_sure_is_always_allowed_but_needs_a_reason(case):
     with pytest.raises(ToolError):
-        case.submit_answer("not sure", " ")
-    case.submit_answer("not sure", "two artists fit")
+        case.submit_answer("not sure", " ", "none")
+    case.submit_answer("not sure", "two artists fit", "none")
+    assert case.answer["artist_id"] == "not sure"
+
+
+@pytest.mark.parametrize("tie", ["none", "genre"])
+def test_a_name_and_a_genre_are_not_enough_to_pick(case, tie):
+    case.search_artists("test person")
+    with pytest.raises(ToolError):
+        case.submit_answer("id-1", "the only one with that name, and the genre fits", tie)
+    assert case.answer is None
+    case.submit_answer("not sure", "nothing ties them to this show", tie)
     assert case.answer["artist_id"] == "not sure"

@@ -13,7 +13,7 @@ PAGE = "https://test-person.example"
 
 
 def web_answer(link):
-    answer = {"artist_id": "not sure", "evidence": "own page, chicago organist", "link": link}
+    answer = {"artist_id": "not sure", "evidence": "own page", "tie": "none", "link": link}
     return "submit_answer", answer
 
 
@@ -71,7 +71,7 @@ def test_a_made_up_link_is_rejected():
 
 
 def test_a_web_page_does_not_unlock_an_artist_id():
-    made_up = ("submit_answer", {"artist_id": PAGE, "evidence": "x", "link": PAGE})
+    made_up = ("submit_answer", {"artist_id": PAGE, "evidence": "x", "tie": "venue", "link": PAGE})
     detective = detective_with(
         searched([NS(url=PAGE)]), tools(made_up), tools(web_answer(PAGE))
     )

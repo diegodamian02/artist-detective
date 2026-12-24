@@ -36,7 +36,7 @@ def detective_with(*responses):
 
 
 SEARCH = ("search_artists", {"name": "Test Person"})
-ANSWER = ("submit_answer", {"artist_id": "id-1", "evidence": "jazz at a jazz room"})
+ANSWER = ("submit_answer", {"artist_id": "id-1", "evidence": "both from chicago", "tie": "city"})
 
 
 def test_works_a_case_from_start_to_answer():
@@ -60,7 +60,7 @@ def test_made_up_id_goes_back_as_an_error_and_claude_can_recover():
 
 
 def test_talking_without_answering_gets_a_nudge():
-    not_sure = ("submit_answer", {"artist_id": "not sure", "evidence": "nothing fits"})
+    not_sure = ("submit_answer", {"artist_id": "not sure", "evidence": "nothing fits", "tie": "none"})
     detective = detective_with(text("probably the organist"), tools(not_sure))
     assert detective.solve()["artist_id"] == "not sure"
 

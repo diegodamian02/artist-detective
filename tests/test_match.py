@@ -15,7 +15,7 @@ from review import pages_without_a_pick, review
 BOOK = NS(
     get_show=lambda show_id, act_id: {"act": "Test Person", "date": "2027-01-01", "venue": "Room"}
 )
-NOT_SURE = ("submit_answer", {"artist_id": "not sure", "evidence": "two fit"})
+NOT_SURE = ("submit_answer", {"artist_id": "not sure", "evidence": "two fit", "tie": "none"})
 
 
 class NamedMusicBrainz(FakeMusicBrainz):
@@ -73,7 +73,7 @@ def test_results_survive_saving(tmp_path, monkeypatch):
 def test_review_saves_each_yes_or_no():
     pick = {
         "act": "A", "date": "2027-01-01", "venue": "Room", "artist_name": "A",
-        "artist_note": None, "artist_id": "id-1", "evidence": "x", "link": "none", "status": "to review",
+        "artist_note": None, "artist_id": "id-1", "evidence": "x", "tie": "city", "link": "none", "status": "to review",
     }  # fmt: skip
     results = {name: dict(pick) for name in ("one", "two", "three", "four")}
     results["five"] = {"status": "not sure"}

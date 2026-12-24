@@ -10,7 +10,7 @@ import os
 import anthropic
 from dotenv import load_dotenv
 
-from case import NO_LINK, NOT_SURE, Case, ToolError
+from case import NO_LINK, NO_TIE, NOT_SURE, TIES, Case, ToolError
 from musicbrainz import MusicBrainz, MusicBrainzDown
 from shows import ShowBook
 
@@ -24,8 +24,10 @@ Many artists share a name, so a matching name alone proves nothing.
 
 How to work:
 - Start with get_show, then search_artists, then get_artist on the ones that could fit.
-- Pick an artist only when a clue from the show, such as genre, city, bandmates or the venue's
-  write-up, matches what get_artist says, and no other artist you found fits as well.
+- Pick an artist only when something ties them to this show, and no other artist you found fits
+  as well. A tie is a city, a venue, people or a release, as submit_answer explains.
+- A fitting genre is not a tie. Being the only artist with that name is not a tie either, because
+  many acts aren't on MusicBrainz.
 - Otherwise submit "{NOT_SURE}". A wrong artist is worse than "{NOT_SURE}".
 - As evidence, name the clues that match and where each came from. Use only what the tools
   returned, never your own memory.
@@ -36,14 +38,18 @@ How to work:
 WEB_SYSTEM = f"""
 - If MusicBrainz and the show don't settle it, use web_search. Search the act's name with a clue
   from the show, such as Chicago, the genre or the venue.
-- A web page needs a clue that ties it to this show, the same as an artist does.
+- A page that lists this show under the same name doesn't say which artist it is.
 - A page can connect the show to an artist, for example by naming an album get_artist also lists.
 - If the act isn't on MusicBrainz, submit "{NOT_SURE}" and give the link of the act's own page.
 - If no page is clearly this act, the link is "{NO_LINK}"."""
 
 
-def tool(tool_name, description, **inputs):
-    """one tool as the api wants it. every input is a required string."""
+def tool(tool_name, description, choices=None, **inputs):
+    """one tool as the api wants it. every input is a required string.
+
+    choices limits an input to a fixed list, like {"tie": ["city", "venue"]}.
+    """
+    choices = choices or {}
     return {
         "name": tool_name,
         "description": description,
@@ -51,13 +57,29 @@ def tool(tool_name, description, **inputs):
         "input_schema": {
             "type": "object",
             "properties": {
-                key: {"type": "string", "description": text} for key, text in inputs.items()
+                key: {
+                    "type": "string",
+                    "description": text,
+                    **({"enum": choices[key]} if key in choices else {}),
+                }
+                for key, text in inputs.items()
             },
             "required": list(inputs),
             "additionalProperties": False,
         },
     }
 
+
+SUBMIT = {
+    "tool_name": "submit_answer",
+    "description": "Give the final answer. This closes the case.",
+    "choices": {"tie": [*TIES, NO_TIE]},
+    "artist_id": f"An id returned by search_artists, or '{NOT_SURE}'",
+    "evidence": "The clues behind the answer and where each came from",
+    "tie": "The strongest thing that ties the artist to this show. "
+    + ". ".join(f"{name}: {meaning}" for name, meaning in TIES.items())
+    + f". {NO_TIE}: only the name or genre fits, or the answer is '{NOT_SURE}'",
+}
 
 TOOLS = [
     tool("get_show", "Get the show: act, venue, date, others on the bill, venue write-up."),
@@ -72,12 +94,7 @@ TOOLS = [
         "Get one artist's aliases, genres, releases, related artists and links.",
         artist_id="An id returned by search_artists",
     ),
-    tool(
-        "submit_answer",
-        "Give the final answer. This closes the case.",
-        artist_id=f"An id returned by search_artists, or '{NOT_SURE}'",
-        evidence="The clues behind the answer and where each came from",
-    ),
+    tool(**SUBMIT),
 ]
 
 
@@ -91,10 +108,7 @@ WEB_SEARCH = {
 }
 
 WEB_SUBMIT = tool(
-    "submit_answer",
-    "Give the final answer. This closes the case.",
-    artist_id=f"An id returned by search_artists, or '{NOT_SURE}'",
-    evidence="The clues behind the answer and where each came from",
+    **SUBMIT,
     link=f"The act's own page, exactly as web_search returned it, or '{NO_LINK}'",
 )
 
