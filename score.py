@@ -66,6 +66,10 @@ if __name__ == "__main__":
         result = run_one(label, book, musicbrainz, web=args.web)
         results.append(result)
         print(f"{result['grade']:9} {result['act_id']}")
+        if result["grade"] != "right":
+            print("  label: ", result["label"])
+            print("  answer:", result.get("artist_id", "none"))
+            print("  why:   ", result.get("evidence") or result.get("error"))
         # the model and prompt are saved too, so a before and after shows what changed.
         # saved after every act, so a crash can't lose the ones already paid for
         run = {
