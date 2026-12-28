@@ -13,8 +13,7 @@ PAGE = "https://test-person.example"
 
 
 def web_answer(link):
-    answer = {"artist_id": "not sure", "evidence": "own page", "tie": "none", "link": link}
-    return "submit_answer", answer
+    return "submit_answer", {**ANSWER[1], "artist_id": "not sure", "link": link}
 
 
 def searched(content, stop_reason="pause_turn"):
@@ -71,7 +70,7 @@ def test_a_made_up_link_is_rejected():
 
 
 def test_a_web_page_does_not_unlock_an_artist_id():
-    made_up = ("submit_answer", {"artist_id": PAGE, "evidence": "x", "tie": "venue", "link": PAGE})
+    made_up = ("submit_answer", {**ANSWER[1], "artist_id": PAGE, "link": PAGE})
     detective = detective_with(
         searched([NS(url=PAGE)]), tools(made_up), tools(web_answer(PAGE))
     )
@@ -98,7 +97,8 @@ def test_a_failed_search_is_logged_and_does_not_crash():
 def test_search_fees_are_in_the_cost():
     assert cost(MODEL, 0, 0, web_searches=3) == pytest.approx(0.03)
     book = NS(get_show=lambda show_id, act_id: SHOW)
-    client = client_with(searched([]), tools(SEARCH), tools(ANSWER))
+    not_sure = web_answer("none")
+    client = client_with(searched([]), tools(SEARCH), tools(not_sure))
     result = investigate("s", "a", book, FakeMusicBrainz(), client, web=True)
     assert result["web_searches"] == 1
     assert result["cost"] == pytest.approx(cost(MODEL, 300, 30, 1))

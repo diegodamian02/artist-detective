@@ -5,6 +5,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import requests
 
@@ -17,6 +18,10 @@ MAX_RESULTS = 10
 
 class MusicBrainzDown(Exception):
     """the site gave no usable answer. claude can't fix that, so the case stops."""
+
+
+class NotFound(MusicBrainzDown):
+    """musicbrainz answered, and it doesn't have this."""
 
 
 class MusicBrainz:
@@ -65,8 +70,10 @@ class MusicBrainz:
                 # timed out, dropped the connection, or sent half an answer
                 problem = f"no good reply ({type(error).__name__})"
             else:
+                if status == 404:
+                    raise NotFound("musicbrainz: not found (404)")
                 if status != 429 and status < 500:
-                    # our question was wrong (like a 404), so asking again won't help
+                    # our question was wrong (like a 400), so asking again won't help
                     raise MusicBrainzDown(f"musicbrainz: refused the request ({status})")
                 # 429 and 5xx are trouble that can pass. the zone says who is over the
                 # limit: "global" and "search" mean their servers, anything else means us
@@ -89,6 +96,17 @@ class MusicBrainz:
             "total_found": data["count"],
             "artists": [_basics(artist) for artist in data["artists"]],
         }
+
+    def artists_with_link(self, link):
+        """the artists whose musicbrainz entry lists this web page."""
+        for spelling in _spellings(link):
+            try:
+                data = self._get("url", {"resource": spelling, "inc": "artist-rels"})
+            except NotFound:
+                continue
+            artists = [r["artist"] for r in data.get("relations", []) if "artist" in r]
+            return [_basics(artist) for artist in artists]
+        return []
 
     def get_artist(self, artist_id):
         data = self._get(
@@ -116,6 +134,17 @@ class MusicBrainz:
                 if "url" in r and "spotify" not in r["url"]["resource"]
             ],
         }
+
+
+def _spellings(link):
+    """musicbrainz only finds a page by its exact address, so try the likely versions."""
+    page = urlsplit(link)
+    site = f"https://{page.netloc}"
+    plain = site + page.path.rstrip("/")
+    spellings = [link, plain, plain + "/"]
+    if page.netloc.endswith(".bandcamp.com"):
+        spellings.append(site + "/")  # an album page, but artists are listed by the front page
+    return list(dict.fromkeys(spellings))  # same order, no repeats
 
 
 def _basics(artist):

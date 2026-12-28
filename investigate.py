@@ -3,8 +3,9 @@
 import anthropic
 
 from agent import MODEL, Detective
-from case import Case
+from case import NO_LINK, NO_TIE, NOT_SURE, Case
 from musicbrainz import MusicBrainzDown
+from second_look import SecondLook
 
 # dollars per million tokens (in, out), from claude's pricing page on dec 23 2026.
 PRICES = {
@@ -26,10 +27,13 @@ def cost(model, input_tokens, output_tokens, web_searches=0):
 
 
 def investigate(show_id, act_id, book, musicbrainz, client=None, web=False):
-    case = Case(book.get_show(show_id, act_id), musicbrainz)
-    detective = Detective(case, client=client, web=web)
+    show = book.get_show(show_id, act_id)
+    workers = [Detective(Case(show, musicbrainz), client=client, web=web)]
     try:
-        outcome = detective.solve()
+        outcome = workers[0].solve()
+        if web and outcome["artist_id"] != NOT_SURE:
+            workers.append(SecondLook(show, musicbrainz, outcome, client=client))
+            outcome = settle(outcome, workers[1].solve())
     except (MusicBrainzDown, RuntimeError, anthropic.APIError) as error:
         # a crash is not a "not sure", so it never gets an answer
         outcome = {"error": str(error)}
@@ -37,9 +41,24 @@ def investigate(show_id, act_id, book, musicbrainz, client=None, web=False):
         "act_id": act_id,
         "show_id": show_id,
         **outcome,
-        "steps": detective.tool_log,
-        "input_tokens": detective.input_tokens,
-        "output_tokens": detective.output_tokens,
-        "web_searches": detective.web_searches,
-        "cost": sum(cost(MODEL, *call) for call in detective.calls),
+        "steps": [step for worker in workers for step in worker.tool_log],
+        "input_tokens": sum(worker.input_tokens for worker in workers),
+        "output_tokens": sum(worker.output_tokens for worker in workers),
+        "web_searches": sum(worker.web_searches for worker in workers),
+        "cost": sum(cost(MODEL, *call) for worker in workers for call in worker.calls),
+    }
+
+
+def settle(pick, second_look):
+    """a pick only stays if the second look says it holds."""
+    if second_look["verdict"] == "holds":
+        return {**pick, "second_look": second_look}
+    return {
+        "artist_id": NOT_SURE,
+        "evidence": f"second look ({second_look['verdict']}): {second_look['reason']}",
+        "tie": NO_TIE,
+        "role": "something else",
+        "link": NO_LINK,  # the page went with the pick, so it can be the wrong act's too
+        "turned_down": pick,  # kept, so a person can see what was dropped and why
+        "second_look": second_look,
     }

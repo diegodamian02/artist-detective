@@ -10,7 +10,7 @@ import os
 import anthropic
 from dotenv import load_dotenv
 
-from case import NO_LINK, NO_TIE, NOT_SURE, TIES, Case, ToolError
+from case import NO_LINK, NO_TIE, NOT_SURE, ROLES, TIES, Case, ToolError
 from musicbrainz import MusicBrainz, MusicBrainzDown
 from shows import ShowBook
 
@@ -28,6 +28,8 @@ How to work:
   as well. A tie is a city, a venue, people or a release, as submit_answer explains.
 - A fitting genre is not a tie. Being the only artist with that name is not a tie either, because
   many acts aren't on MusicBrainz.
+- The artist has to be the act itself. One member of a duo, a band's leader, the artist a tribute
+  plays, or an artist who shares a name with a party is not a match.
 - Otherwise submit "{NOT_SURE}". A wrong artist is worse than "{NOT_SURE}".
 - As evidence, name the clues that match and where each came from. Use only what the tools
   returned, never your own memory.
@@ -40,6 +42,10 @@ WEB_SYSTEM = f"""
   from the show, such as Chicago, the genre or the venue.
 - A page that lists this show under the same name doesn't say which artist it is.
 - A page can connect the show to an artist, for example by naming an album get_artist also lists.
+- When you find the act's own page, give it to search_by_link. It says which artist MusicBrainz
+  lists that page for, even one filed under another name.
+- If an artist has the right name but nothing ties them to the show yet, search once more with a
+  clue from their entry, such as their hometown or an album, before you give up.
 - If the act isn't on MusicBrainz, submit "{NOT_SURE}" and give the link of the act's own page.
 - If no page is clearly this act, the link is "{NO_LINK}"."""
 
@@ -73,12 +79,14 @@ def tool(tool_name, description, choices=None, **inputs):
 SUBMIT = {
     "tool_name": "submit_answer",
     "description": "Give the final answer. This closes the case.",
-    "choices": {"tie": [*TIES, NO_TIE]},
+    "choices": {"tie": [*TIES, NO_TIE], "role": list(ROLES)},
     "artist_id": f"An id returned by search_artists, or '{NOT_SURE}'",
     "evidence": "The clues behind the answer and where each came from",
     "tie": "The strongest thing that ties the artist to this show. "
     + ". ".join(f"{name}: {meaning}" for name, meaning in TIES.items())
     + f". {NO_TIE}: only the name or genre fits, or the answer is '{NOT_SURE}'",
+    "role": "What the artist is to the act on the bill. "
+    + ". ".join(f"{name}: {meaning}" for name, meaning in ROLES.items()),
 }
 
 TOOLS = [
@@ -107,6 +115,12 @@ WEB_SEARCH = {
     "blocked_domains": ["spotify.com", "whatsthewoo.com"],
 }
 
+SEARCH_BY_LINK = tool(
+    "search_by_link",
+    "Get the artists MusicBrainz lists a web page for. Empty if it doesn't know the page.",
+    link="The act's own page, exactly as web_search returned it",
+)
+
 WEB_SUBMIT = tool(
     **SUBMIT,
     link=f"The act's own page, exactly as web_search returned it, or '{NO_LINK}'",
@@ -117,10 +131,13 @@ def setup(web):
     """the prompt and tools. with web off they are the same as before web search existed."""
     if not web:
         return SYSTEM, TOOLS
-    return SYSTEM + WEB_SYSTEM, [*TOOLS[:-1], WEB_SEARCH, WEB_SUBMIT]
+    return SYSTEM + WEB_SYSTEM, [*TOOLS[:-1], WEB_SEARCH, SEARCH_BY_LINK, WEB_SUBMIT]
 
 
 class Detective:
+    question = "Which artist is this act?"
+    last_tool = "submit_answer"  # the one that closes the case
+
     def __init__(self, case, client=None, web=False):
         self.case = case
         self.system, self.tools = setup(web)
@@ -134,7 +151,7 @@ class Detective:
 
     def solve(self):
         """work the case until an answer is accepted."""
-        self.messages.append({"role": "user", "content": "Which artist is this act?"})
+        self.messages.append({"role": "user", "content": self.question})
 
         for _ in range(MAX_STEPS):
             response = self.client.messages.create(
@@ -158,7 +175,7 @@ class Detective:
                 pass  # a long web search paused. sending the messages again resumes it
             elif response.stop_reason == "end_turn":
                 # claude stopped talking without answering, so ask for the answer
-                self.messages.append({"role": "user", "content": "Call submit_answer to finish."})
+                self.messages.append({"role": "user", "content": f"Call {self.last_tool} to finish."})
             else:
                 raise RuntimeError(f"unexpected stop: {response.stop_reason}")
 
@@ -184,14 +201,12 @@ class Detective:
                     self.tool_log.append({"tool": "web_search", "input": error, "failed": True})
 
     def _run_tool(self, call):
-        handlers = {
-            "get_show": self.case.get_show,
-            "search_artists": self.case.search_artists,
-            "get_artist": self.case.get_artist,
-            "submit_answer": self.case.submit_answer,
-        }
         try:
-            output, failed = handlers[call.name](**call.input), False
+            # each tool is the method with the same name on the case. checking our list first
+            # means claude can't reach any other method
+            if call.name not in [t["name"] for t in self.tools]:
+                raise ToolError(f"there is no tool called {call.name!r}")
+            output, failed = getattr(self.case, call.name)(**call.input), False
         except ToolError as error:
             # hand the error to claude instead of crashing, so it can recover
             output, failed = str(error), True

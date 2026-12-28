@@ -15,7 +15,7 @@ from review import review
 BOOK = NS(
     get_show=lambda show_id, act_id: {"act": "Test Person", "date": "2027-01-01", "venue": "Room"}
 )
-NOT_SURE = ("submit_answer", {"artist_id": "not sure", "evidence": "two fit", "tie": "none"})
+NOT_SURE = ("submit_answer", {**ANSWER[1], "artist_id": "not sure"})
 
 
 class NamedMusicBrainz(FakeMusicBrainz):

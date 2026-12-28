@@ -14,6 +14,16 @@ TIES = {
 }
 NO_TIE = "none"
 
+# what the picked artist is to the act on the bill. only the first one is a match
+THE_ACT = "the act"
+ROLES = {
+    THE_ACT: "the artist is who the bill names, maybe under an alias or a fuller name. "
+    "if the bill is an event title with a featured artist, the featured artist counts",
+    "part of the act": "a member or the leader of the act, not the whole band or duo",
+    "covered by the act": "the act plays this artist's music, like a tribute or an album night",
+    "something else": "a party or event that shares the name, or the answer is 'not sure'",
+}
+
 
 class ToolError(Exception):
     """a mistake claude can fix. the loop sends the message back to it."""
@@ -41,9 +51,21 @@ class Case:
         self._check_id(artist_id)
         return self.musicbrainz.get_artist(artist_id)
 
-    def submit_answer(self, artist_id, evidence, tie, link=NO_LINK):
+    def search_by_link(self, link):
+        """which artists musicbrainz lists this page for. their ids can be picked too."""
+        self._check_link(link)
+        artists = self.musicbrainz.artists_with_link(link)
+        self.seen_ids.update(artist["id"] for artist in artists)
+        return {"artists": artists}
+
+    def submit_answer(self, artist_id, evidence, tie, role, link=NO_LINK):
         if artist_id != NOT_SURE:
             self._check_id(artist_id)
+            if role != THE_ACT:
+                raise ToolError(
+                    f"you said this artist is {role!r}, so it isn't who the bill names. "
+                    f"look for {THE_ACT} itself, or submit {NOT_SURE!r}"
+                )
             if tie not in TIES:
                 raise ToolError(
                     "a name and a genre are not enough to pick an artist. "
@@ -51,14 +73,13 @@ class Case:
                 )
         if not evidence.strip():
             raise ToolError("evidence is empty. say what the answer is based on")
-        if link != NO_LINK and link not in self.seen_links:
-            raise ToolError(
-                f"{link!r} did not come from a web search in this case. "
-                f"copy a link exactly as a search returned it, or use {NO_LINK!r}"
-            )
+        if link != NO_LINK:
+            self._check_link(link)
         # after a web search, claude sometimes leaves citation tags in its text
         evidence = re.sub(r"</?cite[^>]*>", "", evidence)
-        self.answer = {"artist_id": artist_id, "evidence": evidence, "tie": tie, "link": link}
+        self.answer = {
+            "artist_id": artist_id, "evidence": evidence, "tie": tie, "role": role, "link": link,
+        }  # fmt: skip
         return "answer saved"
 
     def _check_id(self, artist_id):
@@ -66,4 +87,11 @@ class Case:
             raise ToolError(
                 f"{artist_id!r} did not come from a search in this case. "
                 f"use an id from search_artists, or submit {NOT_SURE!r}"
+            )
+
+    def _check_link(self, link):
+        if link not in self.seen_links:
+            raise ToolError(
+                f"{link!r} did not come from a web search in this case. "
+                f"copy a link exactly as a search returned it, or use {NO_LINK!r}"
             )
