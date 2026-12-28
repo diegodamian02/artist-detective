@@ -53,6 +53,7 @@ def recheck_picks(results, book, musicbrainz, client=None):
         except (MusicBrainzDown, RuntimeError, anthropic.APIError) as error:
             row["verdict"] = f"error: {error}"
         row["cost"] = sum(cost(MODEL, *call) for call in look.calls) if look else 0
+        row["steps"] = look.tool_log if look else []
         yield row
 
 
